@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+calendar_*.html
+.venv/
+venv/
+
+# Local transaction log (imported bank data) - not source, stays on this machine
+data/

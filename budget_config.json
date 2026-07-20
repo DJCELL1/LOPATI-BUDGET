@@ -1,0 +1,59 @@
+{
+  "income": [
+    {
+      "source": "Invoice - Main Client",
+      "amount": 4500.00,
+      "day_of_month": 5,
+      "keywords": ["INVOICE", "CLIENT PAYMENT"]
+    }
+  ],
+  "expenses": [
+    {"category": "Housing", "subcategory": "Rent/Mortgage", "amount": 1800.00, "due_day": 1, "group": "needs", "keywords": ["RENT", "MORTGAGE", "HOME LOAN"]},
+    {"category": "Housing", "subcategory": "Property Tax", "amount": 150.00, "due_day": 15, "group": "needs", "keywords": ["COUNCIL RATES", "PROPERTY TAX", "RATES"]},
+    {"category": "Housing", "subcategory": "Home Insurance", "amount": 60.00, "due_day": 10, "group": "needs", "keywords": ["HOME INSURANCE", "BUILDING INSURANCE"]},
+
+    {"category": "Utilities", "subcategory": "Electricity", "amount": 150.00, "due_day": 18, "group": "needs", "keywords": ["ELECTRIC", "POWER", "ENERGY AUST", "AGL", "ORIGIN ENERGY"]},
+    {"category": "Utilities", "subcategory": "Gas", "amount": 60.00, "due_day": 18, "group": "needs", "keywords": ["GAS SUPPLY", "GAS BILL"]},
+    {"category": "Utilities", "subcategory": "Water", "amount": 50.00, "due_day": 20, "group": "needs", "keywords": ["WATER CORP", "WATER BILL"]},
+    {"category": "Utilities", "subcategory": "Internet", "amount": 90.00, "due_day": 22, "group": "needs", "keywords": ["INTERNET", "BROADBAND", "TELSTRA", "OPTUS", "TPG"]},
+    {"category": "Utilities", "subcategory": "Phone", "amount": 45.00, "due_day": 22, "group": "needs", "keywords": ["MOBILE", "PHONE BILL", "VODAFONE"]},
+
+    {"category": "Groceries", "subcategory": "Groceries", "amount": 700.00, "due_day": 0, "group": "needs", "keywords": ["WOOLWORTHS", "COLES", "ALDI", "IGA", "SUPERMARKET"]},
+
+    {"category": "Transportation", "subcategory": "Fuel", "amount": 180.00, "due_day": 0, "group": "needs", "keywords": ["FUEL", "PETROL", "BP ", "SHELL", "CALTEX", "7-ELEVEN"]},
+    {"category": "Transportation", "subcategory": "Car Payment", "amount": 350.00, "due_day": 8, "group": "needs", "keywords": ["CAR LOAN", "VEHICLE FINANCE"]},
+    {"category": "Transportation", "subcategory": "Car Insurance", "amount": 80.00, "due_day": 12, "group": "needs", "keywords": ["CAR INSURANCE", "MOTOR INSURANCE", "NRMA", "RACV"]},
+    {"category": "Transportation", "subcategory": "Maintenance", "amount": 60.00, "due_day": 0, "group": "needs", "keywords": ["MECHANIC", "TYRE", "CAR SERVICE"]},
+    {"category": "Transportation", "subcategory": "Public Transit", "amount": 60.00, "due_day": 0, "group": "needs", "keywords": ["OPAL", "MYKI", "GO CARD", "TRANSPORT NSW"]},
+
+    {"category": "Insurance", "subcategory": "Health Insurance", "amount": 180.00, "due_day": 14, "group": "needs", "keywords": ["HEALTH INSURANCE", "MEDIBANK", "BUPA", "HCF"]},
+    {"category": "Insurance", "subcategory": "Life Insurance", "amount": 40.00, "due_day": 14, "group": "needs", "keywords": ["LIFE INSURANCE", "AIA", "TAL "]},
+
+    {"category": "Debt Repayment", "subcategory": "Minimum Payments", "amount": 200.00, "due_day": 25, "group": "needs", "keywords": ["CREDIT CARD PAYMENT", "LOAN REPAYMENT", "AFTERPAY", "ZIP CO"]},
+    {"category": "Debt Repayment", "subcategory": "Extra Debt Payoff", "amount": 150.00, "due_day": 25, "group": "savings", "keywords": ["EXTRA REPAYMENT"]},
+
+    {"category": "Savings/Investments", "subcategory": "Savings Transfer", "amount": 400.00, "due_day": 6, "group": "savings", "keywords": ["SAVINGS TRANSFER", "TRANSFER TO SAVE"]},
+    {"category": "Savings/Investments", "subcategory": "Investments", "amount": 200.00, "due_day": 6, "group": "savings", "keywords": ["BROKER", "SHARE PURCHASE", "SUPER CONTRIBUTION"]},
+
+    {"category": "Childcare/Education", "subcategory": "Childcare/Education", "amount": 0.00, "due_day": 1, "group": "needs", "keywords": ["CHILDCARE", "SCHOOL FEES", "TUITION"]},
+
+    {"category": "Healthcare/Medical", "subcategory": "Healthcare/Medical", "amount": 60.00, "due_day": 0, "group": "needs", "keywords": ["PHARMACY", "CHEMIST", "MEDICAL CENTRE", "GP ", "DENTAL"]},
+
+    {"category": "Personal Care", "subcategory": "Personal Care", "amount": 50.00, "due_day": 0, "group": "wants", "keywords": ["HAIRDRESSER", "SALON", "BARBER", "COSMETICS"]},
+
+    {"category": "Entertainment/Subscriptions", "subcategory": "Subscriptions", "amount": 60.00, "due_day": 3, "group": "wants", "keywords": ["NETFLIX", "SPOTIFY", "DISNEY", "PRIME VIDEO", "STAN", "SUBSCRIPTION"]},
+    {"category": "Entertainment/Subscriptions", "subcategory": "Entertainment", "amount": 80.00, "due_day": 0, "group": "wants", "keywords": ["CINEMA", "TICKETEK", "EVENTBRITE", "STEAM"]},
+
+    {"category": "Dining Out", "subcategory": "Dining Out", "amount": 200.00, "due_day": 0, "group": "wants", "keywords": ["CAFE", "RESTAURANT", "UBER EATS", "MENULOG", "DOORDASH", "MCDONALD", "KFC"]},
+
+    {"category": "Clothing", "subcategory": "Clothing", "amount": 80.00, "due_day": 0, "group": "wants", "keywords": ["KMART", "TARGET", "H&M", "UNIQLO", "COTTON ON"]},
+
+    {"category": "Home Maintenance/Supplies", "subcategory": "Home Maintenance/Supplies", "amount": 60.00, "due_day": 0, "group": "needs", "keywords": ["BUNNINGS", "HARDWARE", "HOME REPAIR"]},
+
+    {"category": "Pets", "subcategory": "Pets", "amount": 70.00, "due_day": 0, "group": "needs", "keywords": ["VET", "PETBARN", "PET CIRCLE"]},
+
+    {"category": "Gifts/Donations", "subcategory": "Gifts/Donations", "amount": 50.00, "due_day": 0, "group": "wants", "keywords": ["DONATION", "GOFUNDME", "CHARITY", "GIFT"]},
+
+    {"category": "Miscellaneous/Emergency Buffer", "subcategory": "Miscellaneous/Emergency Buffer", "amount": 100.00, "due_day": 28, "group": "savings", "keywords": []}
+  ]
+}
