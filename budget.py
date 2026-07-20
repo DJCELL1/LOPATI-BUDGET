@@ -1,34 +1,43 @@
 """
-Simple personal budgeting tool.
+Simple personal budgeting tool, organised around fortnightly pay periods.
 
 Commands:
-    python budget.py summary [--month YYYY-MM]
-        Show income, expenses by category, 50/30/20 split, and surplus.
+    python budget.py summary [--offset N]
+        Show income, expenses, 50/30/20 split, and surplus for a pay period.
+        --offset 0 (default) = the period containing today, 1 = next period,
+        -1 = previous period, etc. Periods are computed from pay_anchor /
+        pay_interval_days in budget_config.json.
 
     python budget.py calendar [--month YYYY-MM] [--html]
-        Show a calendar of when payments/income are due this month.
+        Show a calendar of when payments/income are due in a given month.
         With --html, also writes calendar_YYYY-MM.html you can open in a browser.
 
-    python budget.py import <path-to-westpac-csv>
-        Read a Westpac CSV export, match transactions to your budget
-        categories by keyword, and store them so summary/calendar reflect
-        actual progress. Safe to run repeatedly / with overlapping exports
-        - duplicate transactions are skipped automatically.
+    python budget.py import <path-to-westpac-export>
+        Read a Westpac CSV or XLSX export, match transactions to your budget
+        items by keyword, and store them so summary/calendar reflect actual
+        progress. Safe to run repeatedly / with overlapping exports -
+        duplicate transactions are skipped automatically.
 
     python budget.py list
         Print all configured income and expense items for reference.
 
-Edit budget_config.json to change amounts, due dates, categories, groups
+Edit budget_config.json to change amounts, recurrence, categories, groups
 (needs/wants/savings) and the keywords used to match bank transactions.
+Each item recurs either:
+  - every `interval_days` days from `anchor_date` (use this for anything
+    that isn't paid on a fixed calendar day - fortnightly rent, a loan
+    repaid every ~29 days, etc), or
+  - on `due_day` (1-31) every calendar month.
 """
 
 import argparse
 import calendar
 import csv
+import io
 import json
 import os
 import sys
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(BASE_DIR, "budget_config.json")
@@ -63,6 +72,21 @@ def save_log(transactions):
         json.dump(transactions, f, indent=2, default=str)
 
 
+# ------------------------------------------------------------- pay periods -
+
+def get_period_bounds(config, ref_date=None, offset=0):
+    """Return (start, end) inclusive dates for the pay period at `offset`
+    periods from the one containing `ref_date` (default: today)."""
+    anchor = date.fromisoformat(config["pay_anchor"])
+    interval = config["pay_interval_days"]
+    ref_date = ref_date or date.today()
+
+    periods_since_anchor = (ref_date - anchor).days // interval
+    start = anchor + timedelta(days=(periods_since_anchor + offset) * interval)
+    end = start + timedelta(days=interval - 1)
+    return start, end
+
+
 # ------------------------------------------------------------- CSV import --
 
 DATE_FORMATS = ["%d/%m/%Y", "%d/%m/%y", "%Y-%m-%d", "%d-%m-%Y", "%m/%d/%Y"]
@@ -77,7 +101,13 @@ CREDIT_ALIASES = ["credit amount", "credit"]
 
 
 def parse_date(value):
-    value = value.strip()
+    if isinstance(value, (datetime, date)):
+        return value.date() if isinstance(value, datetime) else value
+    value = str(value).strip()
+    try:
+        return datetime.fromisoformat(value).date()
+    except ValueError:
+        pass
     for fmt in DATE_FORMATS:
         try:
             return datetime.strptime(value, fmt).date()
@@ -88,8 +118,8 @@ def parse_date(value):
 
 def looks_like_header(row):
     # A header row won't parse as a date in the first column.
-    if not row:
-        return False
+    if not row or row[0] is None:
+        return True
     try:
         parse_date(row[0])
         return False
@@ -97,8 +127,34 @@ def looks_like_header(row):
         return True
 
 
+def cell_to_str(value):
+    if value is None:
+        return ""
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    return str(value)
+
+
+def read_csv_rows(path):
+    with open(path, "r", encoding="utf-8-sig", newline="") as f:
+        return list(csv.reader(f))
+
+
+def read_csv_rows_from_text(text):
+    return list(csv.reader(io.StringIO(text)))
+
+
+def read_xlsx_rows(path_or_stream):
+    import openpyxl
+    wb = openpyxl.load_workbook(path_or_stream, data_only=True, read_only=True)
+    ws = wb[wb.sheetnames[0]]
+    rows = [[cell_to_str(c) for c in row] for row in ws.iter_rows(values_only=True)]
+    wb.close()
+    return rows
+
+
 def parse_westpac_rows(reader):
-    """Returns a list of dicts: {date, amount, description} from already-read CSV rows.
+    """Returns a list of dicts: {date, amount, description} from already-read rows.
 
     Handles two common export shapes:
       - No header row: Date, Amount, Description, Balance
@@ -111,7 +167,7 @@ def parse_westpac_rows(reader):
     transactions = []
 
     if looks_like_header(reader[0]):
-        header = [h.strip().lower() for h in reader[0]]
+        header = [str(h).strip().lower() for h in reader[0]]
         rows = reader[1:]
 
         def find_col(aliases):
@@ -130,7 +186,7 @@ def parse_westpac_rows(reader):
             raise ValueError(f"Could not find a Date column (header: {header})")
 
         for row in rows:
-            if not row or len(row) <= date_col:
+            if not row or len(row) <= date_col or not str(row[date_col]).strip():
                 continue
             try:
                 tx_date = parse_date(row[date_col])
@@ -138,10 +194,13 @@ def parse_westpac_rows(reader):
                 continue
 
             if amount_col is not None:
-                amt = float(row[amount_col].replace(",", "") or 0)
+                raw = str(row[amount_col]).replace(",", "").strip()
+                amt = float(raw) if raw else 0.0
             elif debit_col is not None or credit_col is not None:
-                debit = row[debit_col].strip() if debit_col is not None and debit_col < len(row) else ""
-                credit = row[credit_col].strip() if credit_col is not None and credit_col < len(row) else ""
+                debit = str(row[debit_col]).strip() if debit_col is not None and debit_col < len(row) else ""
+                credit = str(row[credit_col]).strip() if credit_col is not None and credit_col < len(row) else ""
+                debit = "" if debit.lower() in ("", "none", "nan") else debit
+                credit = "" if credit.lower() in ("", "none", "nan") else credit
                 if debit:
                     amt = -abs(float(debit.replace(",", "")))
                 elif credit:
@@ -151,7 +210,7 @@ def parse_westpac_rows(reader):
             else:
                 raise ValueError(f"Could not find an Amount column (header: {header})")
 
-            desc = " ".join(row[i].strip() for i in desc_cols if i < len(row) and row[i].strip())
+            desc = " ".join(str(row[i]).strip() for i in desc_cols if i < len(row) and str(row[i]).strip())
             transactions.append({"date": tx_date.isoformat(), "amount": amt, "description": desc})
     else:
         # No header: assume Date, Amount, Description, [Balance]
@@ -163,19 +222,22 @@ def parse_westpac_rows(reader):
             except ValueError:
                 continue
             try:
-                amt = float(row[1].replace(",", ""))
+                amt = float(str(row[1]).replace(",", ""))
             except ValueError:
                 continue
-            desc = row[2].strip() if len(row) > 2 else ""
+            desc = str(row[2]).strip() if len(row) > 2 else ""
             transactions.append({"date": tx_date.isoformat(), "amount": amt, "description": desc})
 
     return transactions
 
 
-def parse_westpac_csv(path):
-    with open(path, "r", encoding="utf-8-sig", newline="") as f:
-        reader = list(csv.reader(f))
-    return parse_westpac_rows(reader)
+def parse_westpac_file(path):
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".xlsx":
+        rows = read_xlsx_rows(path)
+    else:
+        rows = read_csv_rows(path)
+    return parse_westpac_rows(rows)
 
 
 def import_transactions(new_txns, log=None):
@@ -199,8 +261,8 @@ def import_transactions(new_txns, log=None):
     return log, added, len(new_txns) - added
 
 
-def import_csv(path):
-    new_txns = parse_westpac_csv(path)
+def import_file(path):
+    new_txns = parse_westpac_file(path)
     log, added, duplicates = import_transactions(new_txns)
     save_log(log)
     print(f"Imported {added} new transaction(s) from {os.path.basename(path)} "
@@ -235,58 +297,103 @@ def match_income(description, income_items):
     return best
 
 
-def txns_for_month(log, year, month):
+def txns_in_range(log, start, end):
     out = []
     for t in log:
         d = date.fromisoformat(t["date"])
-        if d.year == year and d.month == month:
+        if start <= d <= end:
             out.append(t)
     return out
 
 
 # ------------------------------------------------------------- due dates ---
 
-def due_date_for(day_of_month, year, month):
-    if not day_of_month:
+def due_date_in_month(due_day, year, month):
+    if not due_day:
         return None
     last_day = calendar.monthrange(year, month)[1]
-    day = min(day_of_month, last_day)
+    day = min(due_day, last_day)
     return date(year, month, day)
+
+
+def occurrences_in_range(item, start, end):
+    """All due dates for `item` that fall within [start, end] inclusive."""
+    interval = item.get("interval_days")
+    if interval:
+        anchor = date.fromisoformat(item["anchor_date"])
+        if anchor >= start:
+            first = anchor
+        else:
+            n = (start - anchor).days // interval
+            first = anchor + timedelta(days=n * interval)
+            while first < start:
+                first += timedelta(days=interval)
+        occurrences = []
+        d = first
+        while d <= end:
+            if d >= anchor:
+                occurrences.append(d)
+            d += timedelta(days=interval)
+        return occurrences
+
+    due_day = item.get("due_day", 0)
+    if not due_day:
+        return []
+    occurrences = []
+    y, m = start.year, start.month
+    while date(y, m, 1) <= end:
+        d = due_date_in_month(due_day, y, m)
+        if d and start <= d <= end:
+            occurrences.append(d)
+        m += 1
+        if m > 12:
+            m = 1
+            y += 1
+    return occurrences
+
+
+def next_occurrence(item, after):
+    """First due date on or after `after`. Looks up to 2 years ahead."""
+    hits = occurrences_in_range(item, after, after + timedelta(days=730))
+    return hits[0] if hits else None
 
 
 # ------------------------------------------------------------- summary -----
 
-def build_report(config, log, year, month):
-    month_txns = txns_for_month(log, year, month)
+def build_report(config, log, start, end):
+    """Build a report for the date range [start, end] inclusive."""
+    range_txns = txns_in_range(log, start, end)
 
     expenses = config["expenses"]
     income_items = config["income"]
 
     expense_rows = []
     for item in expenses:
-        matched = [t for t in month_txns if t["amount"] < 0 and match_category(t["description"], expenses) is item]
+        occurrences = occurrences_in_range(item, start, end)
+        budgeted = item["amount"] * len(occurrences)
+        matched = [t for t in range_txns if t["amount"] < 0 and match_category(t["description"], expenses) is item]
         actual = sum(-t["amount"] for t in matched)
-        due = due_date_for(item.get("due_day", 0), year, month)
         expense_rows.append({
             "category": item["category"],
             "subcategory": item["subcategory"],
             "group": item["group"],
-            "budgeted": item["amount"],
+            "budgeted": budgeted,
             "actual": actual,
-            "due": due,
+            "occurrences": occurrences,
             "paid": actual > 0,
         })
 
     income_rows = []
     for item in income_items:
-        matched = [t for t in month_txns if t["amount"] > 0 and match_income(t["description"], income_items) is item]
+        occurrences = occurrences_in_range(item, start, end)
+        budgeted = item["amount"] * len(occurrences)
+        matched = [t for t in range_txns if t["amount"] > 0 and match_income(t["description"], income_items) is item]
         actual = sum(t["amount"] for t in matched)
-        due = due_date_for(item.get("day_of_month", 0), year, month)
         income_rows.append({
             "source": item["source"],
-            "budgeted": item["amount"],
+            "budgeted": budgeted,
             "actual": actual,
-            "due": due,
+            "occurrences": occurrences,
             "received": actual > 0,
         })
 
@@ -314,17 +421,15 @@ def fmt(amount):
     return f"${amount:,.2f}"
 
 
-def print_summary(config, log, year, month):
-    r = build_report(config, log, year, month)
-    month_name = date(year, month, 1).strftime("%B %Y")
-
-    print(f"\n=== Budget Summary: {month_name} ===\n")
+def print_summary(config, log, start, end):
+    r = build_report(config, log, start, end)
+    print(f"\n=== Budget Summary: {start:%d %b} - {end:%d %b %Y} ===\n")
 
     print("-- Income --")
     for row in r["income_rows"]:
         status = "received" if row["received"] else "expected"
-        due_str = f" (due {row['due']:%d %b})" if row["due"] else ""
-        print(f"  {row['source']:<28} budgeted {fmt(row['budgeted']):>12}  actual {fmt(row['actual']):>12}  [{status}]{due_str}")
+        due_str = ", ".join(d.strftime("%d %b") for d in row["occurrences"]) or "-"
+        print(f"  {row['source']:<28} budgeted {fmt(row['budgeted']):>12}  actual {fmt(row['actual']):>12}  [{status}] due {due_str}")
 
     print("\n-- Expenses --")
     current_cat = None
@@ -333,8 +438,8 @@ def print_summary(config, log, year, month):
             current_cat = row["category"]
             print(f"  {current_cat}:")
         status = "paid" if row["paid"] else "unpaid"
-        due_str = f" (due {row['due']:%d %b})" if row["due"] else ""
-        print(f"    {row['subcategory']:<26} budgeted {fmt(row['budgeted']):>12}  actual {fmt(row['actual']):>12}  [{status}]{due_str}")
+        due_str = ", ".join(d.strftime("%d %b") for d in row["occurrences"]) or "-"
+        print(f"    {row['subcategory']:<26} budgeted {fmt(row['budgeted']):>12}  actual {fmt(row['actual']):>12}  [{status}] due {due_str}")
 
     print("\n-- 50/30/20 Check (against planned income) --")
     for g in GROUP_ORDER:
@@ -362,19 +467,34 @@ def print_summary(config, log, year, month):
 
 # ------------------------------------------------------------- calendar ----
 
+def occurrence_settled(item, log, d, matcher, all_items, window_days=4, positive=True):
+    """Whether a transaction matching `item` landed within `window_days` of
+    occurrence date `d` - used to mark a specific calendar occurrence as
+    done, rather than just "something matched somewhere this month"."""
+    nearby = txns_in_range(log, d - timedelta(days=window_days), d + timedelta(days=window_days))
+    for t in nearby:
+        if (t["amount"] > 0) != positive:
+            continue
+        if matcher(t["description"], all_items) is item:
+            return True
+    return False
+
+
 def build_calendar_events(config, log, year, month):
-    r = build_report(config, log, year, month)
+    month_start = date(year, month, 1)
+    month_end = date(year, month, calendar.monthrange(year, month)[1])
     events = {}  # day -> list of (label, amount, kind, done)
 
-    for row in r["income_rows"]:
-        if row["due"]:
-            events.setdefault(row["due"].day, []).append(
-                (row["source"], row["budgeted"], "in", row["received"]))
+    for item in config["income"]:
+        for d in occurrences_in_range(item, month_start, month_end):
+            done = occurrence_settled(item, log, d, match_income, config["income"], positive=True)
+            events.setdefault(d.day, []).append((item["source"], item["amount"], "in", done))
 
-    for row in r["expense_rows"]:
-        if row["due"]:
-            events.setdefault(row["due"].day, []).append(
-                (f"{row['category']} - {row['subcategory']}", row["budgeted"], "out", row["paid"]))
+    for item in config["expenses"]:
+        for d in occurrences_in_range(item, month_start, month_end):
+            done = occurrence_settled(item, log, d, match_category, config["expenses"], positive=False)
+            events.setdefault(d.day, []).append(
+                (f"{item['category']} - {item['subcategory']}", item["amount"], "out", done))
 
     return events
 
@@ -459,40 +579,37 @@ def write_html_calendar(config, log, year, month, out_path):
 # --------------------------------------------------------------- listing ---
 
 def print_list(config):
+    today = date.today()
+
     print("\n-- Income --")
     for item in config["income"]:
-        print(f"  {item['source']:<28} {fmt(item['amount']):>12}  day {item.get('day_of_month', '-')}")
+        nxt = next_occurrence(item, today)
+        print(f"  {item['source']:<28} {fmt(item['amount']):>12}  next {nxt}")
 
     print("\n-- Expenses --")
     for item in config["expenses"]:
-        print(f"  [{item['group']:<7}] {item['category']:<28} {item['subcategory']:<24} "
-              f"{fmt(item['amount']):>10}  due day {item.get('due_day', '-')}")
+        nxt = next_occurrence(item, today)
+        print(f"  [{item['group']:<7}] {item['category']:<18} {item['subcategory']:<26} "
+              f"{fmt(item['amount']):>10}  next {nxt}")
     print()
 
 
 # ------------------------------------------------------------------- main --
 
-def parse_month_arg(value):
-    if value:
-        y, m = value.split("-")
-        return int(y), int(m)
-    today = date.today()
-    return today.year, today.month
-
-
 def main():
     parser = argparse.ArgumentParser(description="Simple personal budgeting tool")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_summary = sub.add_parser("summary", help="Show budget summary and surplus")
-    p_summary.add_argument("--month", help="YYYY-MM (default: current month)")
+    p_summary = sub.add_parser("summary", help="Show budget summary for a pay period")
+    p_summary.add_argument("--offset", type=int, default=0,
+                            help="Pay periods from the current one (0=current, 1=next, -1=previous)")
 
-    p_cal = sub.add_parser("calendar", help="Show payment calendar")
+    p_cal = sub.add_parser("calendar", help="Show payment calendar for a month")
     p_cal.add_argument("--month", help="YYYY-MM (default: current month)")
     p_cal.add_argument("--html", action="store_true", help="Also write an HTML calendar file")
 
-    p_import = sub.add_parser("import", help="Import a Westpac CSV export")
-    p_import.add_argument("csv_path")
+    p_import = sub.add_parser("import", help="Import a Westpac CSV or XLSX export")
+    p_import.add_argument("file_path")
 
     sub.add_parser("list", help="List configured income/expense items")
 
@@ -504,15 +621,20 @@ def main():
         return
 
     if args.command == "import":
-        import_csv(args.csv_path)
+        import_file(args.file_path)
         return
 
-    year, month = parse_month_arg(getattr(args, "month", None))
     log = load_log()
 
     if args.command == "summary":
-        print_summary(config, log, year, month)
+        start, end = get_period_bounds(config, offset=args.offset)
+        print_summary(config, log, start, end)
     elif args.command == "calendar":
+        if args.month:
+            year, month = (int(x) for x in args.month.split("-"))
+        else:
+            today = date.today()
+            year, month = today.year, today.month
         print_calendar(config, log, year, month)
         if args.html:
             out_path = os.path.join(BASE_DIR, f"calendar_{year}-{month:02d}.html")

@@ -1,5 +1,4 @@
 import io
-import csv
 from datetime import date
 
 import pandas as pd
@@ -22,25 +21,30 @@ log = st.session_state.log
 
 st.sidebar.title("Budget Tracker")
 
-today = date.today()
-years = list(range(today.year - 1, today.year + 2))
-sel_year = st.sidebar.selectbox("Year", years, index=years.index(today.year))
-sel_month = st.sidebar.selectbox(
-    "Month", list(range(1, 13)), index=today.month - 1,
-    format_func=lambda m: date(2000, m, 1).strftime("%B"),
+st.sidebar.subheader("Pay period")
+offset = st.sidebar.selectbox(
+    "Fortnight",
+    list(range(-4, 9)),
+    index=4,  # offset 0
+    format_func=lambda o: (
+        lambda s, e: f"{'This period: ' if o == 0 else ''}{s:%d %b} - {e:%d %b %Y}"
+    )(*bg.get_period_bounds(config, offset=o)),
 )
+period_start, period_end = bg.get_period_bounds(config, offset=offset)
 
 st.sidebar.divider()
-st.sidebar.subheader("Import Westpac CSV")
+st.sidebar.subheader("Import Westpac statement")
 uploaded_files = st.sidebar.file_uploader(
-    "Drop one or more CSV exports", type="csv", accept_multiple_files=True
+    "Drop CSV or XLSX exports", type=["csv", "xlsx"], accept_multiple_files=True
 )
 if uploaded_files and st.sidebar.button("Import"):
     total_added, total_dupes = 0, 0
     for uf in uploaded_files:
-        text = uf.getvalue().decode("utf-8-sig")
-        rows = list(csv.reader(io.StringIO(text)))
         try:
+            if uf.name.lower().endswith(".xlsx"):
+                rows = bg.read_xlsx_rows(io.BytesIO(uf.getvalue()))
+            else:
+                rows = bg.read_csv_rows_from_text(uf.getvalue().decode("utf-8-sig"))
             new_txns = bg.parse_westpac_rows(rows)
         except ValueError as e:
             st.sidebar.error(f"{uf.name}: {e}")
@@ -62,9 +66,8 @@ tab_summary, tab_calendar, tab_config, tab_transactions = st.tabs(
 # --------------------------------------------------------------- Summary ---
 
 with tab_summary:
-    report = bg.build_report(config, log, sel_year, sel_month)
-    month_name = date(sel_year, sel_month, 1).strftime("%B %Y")
-    st.header(f"{month_name} Summary")
+    report = bg.build_report(config, log, period_start, period_end)
+    st.header(f"Pay Period: {period_start:%d %b} - {period_end:%d %b %Y}")
 
     planned_surplus = report["planned_income"] - report["planned_expenses"]
     cash_surplus_so_far = report["received_income"] - report["paid_expenses"]
@@ -104,7 +107,7 @@ with tab_summary:
             "Budgeted": r["budgeted"],
             "Actual": r["actual"],
             "Status": "Received" if r["received"] else "Expected",
-            "Due": r["due"].strftime("%d %b") if r["due"] else "-",
+            "Due": ", ".join(d.strftime("%d %b") for d in r["occurrences"]) or "-",
         }
         for r in report["income_rows"]
     ])
@@ -119,7 +122,7 @@ with tab_summary:
             "Budgeted": r["budgeted"],
             "Actual": r["actual"],
             "Status": "Paid" if r["paid"] else "Unpaid",
-            "Due": r["due"].strftime("%d %b") if r["due"] else "-",
+            "Due": ", ".join(d.strftime("%d %b") for d in r["occurrences"]) or "-",
         }
         for r in sorted(report["expense_rows"], key=lambda x: (x["category"], x["subcategory"]))
     ])
@@ -128,24 +131,40 @@ with tab_summary:
 # -------------------------------------------------------------- Calendar ---
 
 with tab_calendar:
-    st.header(f"{date(sel_year, sel_month, 1).strftime('%B %Y')} Calendar")
-    html = bg.render_html_calendar(config, log, sel_year, sel_month)
+    cal_col1, cal_col2 = st.columns(2)
+    years = list(range(date.today().year - 1, date.today().year + 2))
+    cal_year = cal_col1.selectbox("Year", years, index=years.index(period_start.year), key="cal_year")
+    cal_month = cal_col2.selectbox(
+        "Month", list(range(1, 13)), index=period_start.month - 1,
+        format_func=lambda m: date(2000, m, 1).strftime("%B"), key="cal_month",
+    )
+    html = bg.render_html_calendar(config, log, cal_year, cal_month)
     components.html(html, height=650, scrolling=True)
 
 # ---------------------------------------------------------- Edit Budget ---
 
 with tab_config:
     st.header("Edit Budget")
-    st.caption("Edit amounts, due dates, groups and keywords, then Save. "
-               "Keywords are comma-separated words matched against bank transaction "
-               "descriptions to detect when an item has been paid/received.")
+    st.caption(
+        "Each item recurs either every N days from an anchor date (fortnightly rent, "
+        "a loan repaid every ~29 days, etc - fill in anchor_date + interval_days) or "
+        "on a fixed day of the month (fill in due_day only, leave the other two blank/0). "
+        "Keywords are comma-separated words matched against bank transaction descriptions."
+    )
+
+    st.subheader("Pay cycle")
+    pc1, pc2 = st.columns(2)
+    pay_anchor = pc1.text_input("First payday (pay_anchor, YYYY-MM-DD)", value=config.get("pay_anchor", ""))
+    pay_interval = pc2.number_input("Pay interval (days)", value=int(config.get("pay_interval_days", 14)), step=1)
 
     st.subheader("Income")
     income_edit_df = pd.DataFrame([
         {
             "source": i["source"],
             "amount": i["amount"],
-            "day_of_month": i.get("day_of_month", 0),
+            "anchor_date": i.get("anchor_date", ""),
+            "interval_days": i.get("interval_days", 0),
+            "due_day": i.get("due_day", 0),
             "keywords": ", ".join(i.get("keywords", [])),
         }
         for i in config["income"]
@@ -159,6 +178,8 @@ with tab_config:
             "subcategory": e["subcategory"],
             "group": e["group"],
             "amount": e["amount"],
+            "anchor_date": e.get("anchor_date", ""),
+            "interval_days": e.get("interval_days", 0),
             "due_day": e.get("due_day", 0),
             "keywords": ", ".join(e.get("keywords", [])),
         }
@@ -172,6 +193,12 @@ with tab_config:
     )
 
     if st.button("Save changes", type="primary"):
+        def recurrence_fields(row):
+            interval = int(row["interval_days"] or 0)
+            if interval and str(row["anchor_date"]).strip():
+                return {"anchor_date": str(row["anchor_date"]).strip(), "interval_days": interval}
+            return {"due_day": int(row["due_day"] or 0)}
+
         new_income = []
         for _, row in income_edited.iterrows():
             if not str(row["source"]).strip():
@@ -179,7 +206,7 @@ with tab_config:
             new_income.append({
                 "source": row["source"],
                 "amount": float(row["amount"] or 0),
-                "day_of_month": int(row["day_of_month"] or 0),
+                **recurrence_fields(row),
                 "keywords": [k.strip() for k in str(row["keywords"]).split(",") if k.strip()],
             })
 
@@ -192,11 +219,16 @@ with tab_config:
                 "subcategory": row["subcategory"],
                 "group": row["group"],
                 "amount": float(row["amount"] or 0),
-                "due_day": int(row["due_day"] or 0),
+                **recurrence_fields(row),
                 "keywords": [k.strip() for k in str(row["keywords"]).split(",") if k.strip()],
             })
 
-        st.session_state.config = {"income": new_income, "expenses": new_expenses}
+        st.session_state.config = {
+            "pay_anchor": pay_anchor.strip(),
+            "pay_interval_days": int(pay_interval),
+            "income": new_income,
+            "expenses": new_expenses,
+        }
         bg.save_config(st.session_state.config)
         st.success("Saved. Switch tabs or rerun to see updated numbers.")
         st.rerun()
@@ -206,7 +238,7 @@ with tab_config:
 with tab_transactions:
     st.header("Imported Transactions")
     if not log:
-        st.info("No transactions imported yet. Use the sidebar to drop in a Westpac CSV.")
+        st.info("No transactions imported yet. Use the sidebar to drop in a Westpac export.")
     else:
         rows = []
         for t in sorted(log, key=lambda x: x["date"], reverse=True):
