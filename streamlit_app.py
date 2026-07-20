@@ -244,7 +244,8 @@ with tab_config:
     st.subheader("Pay cycle")
     pc1, pc2 = st.columns(2)
     pay_anchor = pc1.text_input("First payday (pay_anchor, YYYY-MM-DD)", value=config.get("pay_anchor", ""))
-    pay_interval = pc2.number_input("Pay interval (days)", value=int(config.get("pay_interval_days", 14)), step=1)
+    pay_interval = pc2.number_input(
+        "Pay interval (days)", value=int(config.get("pay_interval_days", 14)), step=1, min_value=1)
 
     st.subheader("Income")
     income_edit_df = pd.DataFrame([
@@ -295,11 +296,12 @@ with tab_config:
         old_expense_by_key = {(e["category"], e["subcategory"]): e for e in config["expenses"]}
 
         def recurrence_fields(row):
-            interval = clean_num(row["interval_days"], int, 0)
+            interval = max(0, clean_num(row["interval_days"], int, 0))
             anchor = clean_str(row["anchor_date"])
             if interval and anchor:
                 return {"anchor_date": anchor, "interval_days": interval}
-            return {"due_day": clean_num(row["due_day"], int, 0)}
+            due_day = clean_num(row["due_day"], int, 0)
+            return {"due_day": due_day if 0 <= due_day <= 31 else 0}
 
         new_income = []
         for _, row in income_edited.iterrows():

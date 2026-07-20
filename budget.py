@@ -79,7 +79,7 @@ def get_period_bounds(config, ref_date=None, offset=0):
     """Return (start, end) inclusive dates for the pay period at `offset`
     periods from the one containing `ref_date` (default: today)."""
     anchor = date.fromisoformat(config["pay_anchor"])
-    interval = config["pay_interval_days"]
+    interval = config["pay_interval_days"] or 14
     ref_date = ref_date or date.today()
 
     periods_since_anchor = (ref_date - anchor).days // interval
@@ -319,11 +319,13 @@ def due_date_in_month(due_day, year, month):
 
 def installment_count(item):
     """Number of payments to clear `total_amount` at `amount` per occurrence,
-    or None if the item recurs indefinitely (no total_amount set)."""
+    or None if the item recurs indefinitely (no total_amount set) or the
+    per-occurrence amount isn't set yet (can't compute a payoff without it)."""
     total = item.get("total_amount")
-    if not total:
+    amount = item.get("amount") or 0
+    if not total or not amount:
         return None
-    return math.ceil(total / item["amount"])
+    return math.ceil(total / amount)
 
 
 def months_between(a, b):
@@ -366,7 +368,7 @@ def occurrences_in_range(item, start, end):
         max_index = count - 1
 
     interval = item.get("interval_days")
-    if interval:
+    if interval and interval > 0:
         anchor = date.fromisoformat(item["anchor_date"])
         if anchor >= start:
             first = anchor
