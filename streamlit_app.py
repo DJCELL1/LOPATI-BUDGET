@@ -59,11 +59,13 @@ if uploaded_files and st.sidebar.button("Import"):
 
 # ------------------------------------------------------------------ tabs ---
 
-tab_budget, tab_calendar, tab_transactions = st.tabs(["Budget", "Calendar", "Transactions"])
+tab_summary, tab_calendar, tab_config, tab_transactions = st.tabs(
+    ["Summary", "Calendar", "Edit Budget", "Transactions"]
+)
 
-# ---------------------------------------------------------------- Budget ---
+# --------------------------------------------------------------- Summary ---
 
-with tab_budget:
+with tab_summary:
     report = bg.build_report(config, log, period_start, period_end)
     st.header(f"Pay Period: {period_start:%d %b} - {period_end:%d %b %Y}")
 
@@ -102,8 +104,8 @@ with tab_budget:
     income_df = pd.DataFrame([
         {
             "Source": r["source"],
-            "Budgeted": r["budgeted"],
-            "Actual": r["actual"],
+            "Budgeted": round(r["budgeted"], 2),
+            "Actual": round(r["actual"], 2),
             "Status": "Received" if r["received"] else "Expected",
             "Due": ", ".join(d.strftime("%d %b") for d in r["occurrences"]) or "-",
         }
@@ -118,21 +120,45 @@ with tab_budget:
             "Category": r["category"],
             "Subcategory": r["subcategory"],
             "Group": r["group"],
-            "Budgeted": r["budgeted"],
-            "Actual": r["actual"],
+            "Budgeted": round(r["budgeted"], 2),
+            "Actual": round(r["actual"], 2),
             "Status": "Paid" if r["paid"] else "Unpaid",
             "Due": ", ".join(d.strftime("%d %b") for d in r["occurrences"]) or "-",
             "Payoff": (f"{r['installment_count']} payments, done {r['payoff_date']:%d %b %Y}"
                        if r["installment_count"] and r["payoff_date"] else "-"),
         }
-        for r in sorted(report["expense_rows"], key=lambda x: (x["category"], x["subcategory"]))
+        for r in sorted(report["expense_rows"], key=lambda x: (x["type"] != "fixed", -x["budgeted"]))
     ])
     st.dataframe(expense_df, hide_index=True, width='stretch')
 
+    st.subheader("Fill in your variable budget")
+    st.caption("How much do you want to allow per fortnight for each of these? Left blank ($0) until you set them.")
+    variable_items = [e for e in config["expenses"] if bg.is_variable(e)]
+    if variable_items:
+        v_cols = st.columns(2)
+        new_amounts = {}
+        for i, item in enumerate(variable_items):
+            key = (item["category"], item["subcategory"])
+            with v_cols[i % 2]:
+                label = item["subcategory"] if item["subcategory"] != item["category"] else item["category"]
+                new_amounts[key] = st.number_input(
+                    label, min_value=0.0, step=10.0, value=float(item["amount"]),
+                    help=item.get("description", ""), key=f"var_{item['category']}_{item['subcategory']}",
+                )
+        if st.button("Save variable budget"):
+            for e in config["expenses"]:
+                if bg.is_variable(e):
+                    e["amount"] = new_amounts[(e["category"], e["subcategory"])]
+            bg.save_config(config)
+            st.session_state.config = config
+            st.success("Saved.")
+            st.rerun()
+    else:
+        st.caption("No variable expenses configured yet - add one in Edit Budget.")
+
     st.subheader("Expected amounts for this period")
     st.caption("Fixed payments due this period, pre-filled with their usual amount. "
-               "Edit a row to expect something different this time (e.g. a bigger payday) - "
-               "variable items (groceries, entertainment) are edited below instead.")
+               "Edit a row to expect something different this time (e.g. a bigger payday).")
 
     expect_rows = []
     for r in report["income_rows"]:
@@ -170,7 +196,22 @@ with tab_budget:
     else:
         st.caption("No fixed payments due this period.")
 
-    st.divider()
+# -------------------------------------------------------------- Calendar ---
+
+with tab_calendar:
+    cal_col1, cal_col2 = st.columns(2)
+    years = list(range(date.today().year - 1, date.today().year + 2))
+    cal_year = cal_col1.selectbox("Year", years, index=years.index(period_start.year), key="cal_year")
+    cal_month = cal_col2.selectbox(
+        "Month", list(range(1, 13)), index=period_start.month - 1,
+        format_func=lambda m: date(2000, m, 1).strftime("%B"), key="cal_month",
+    )
+    html = bg.render_html_calendar(config, log, cal_year, cal_month)
+    components.html(html, height=650, scrolling=True)
+
+# ---------------------------------------------------------- Edit Budget ---
+
+with tab_config:
     st.header("Edit Budget")
     st.caption(
         "Each item recurs either every N days from an anchor date (fortnightly rent, "
@@ -179,7 +220,8 @@ with tab_budget:
         "For a payment plan that pays itself off (a purchase, a debt), also fill in "
         "total_amount - `amount` becomes what you can afford per occurrence, and it stops "
         "recurring once total_amount is covered. Keywords are comma-separated words matched "
-        "against bank transaction descriptions."
+        "against bank transaction descriptions. Variable items (no due date, a flat per-period "
+        "allowance) are quicker to edit from the Summary tab."
     )
 
     st.subheader("Pay cycle")
@@ -217,6 +259,7 @@ with tab_budget:
             "interval_days": e.get("interval_days", 0),
             "due_day": e.get("due_day", 0),
             "keywords": ", ".join(e.get("keywords", [])),
+            "description": e.get("description", ""),
         }
         for e in config["expenses"]
     ])
@@ -268,6 +311,8 @@ with tab_budget:
                 "keywords": [k.strip() for k in str(row["keywords"]).split(",") if k.strip()],
                 "overrides": old.get("overrides", {}),
             }
+            if str(row.get("description") or "").strip():
+                new_item["description"] = str(row["description"]).strip()
             total_amount = float(row.get("total_amount") or 0)
             if total_amount > 0:
                 new_item["total_amount"] = total_amount
@@ -282,19 +327,6 @@ with tab_budget:
         bg.save_config(st.session_state.config)
         st.success("Saved.")
         st.rerun()
-
-# -------------------------------------------------------------- Calendar ---
-
-with tab_calendar:
-    cal_col1, cal_col2 = st.columns(2)
-    years = list(range(date.today().year - 1, date.today().year + 2))
-    cal_year = cal_col1.selectbox("Year", years, index=years.index(period_start.year), key="cal_year")
-    cal_month = cal_col2.selectbox(
-        "Month", list(range(1, 13)), index=period_start.month - 1,
-        format_func=lambda m: date(2000, m, 1).strftime("%B"), key="cal_month",
-    )
-    html = bg.render_html_calendar(config, log, cal_year, cal_month)
-    components.html(html, height=650, scrolling=True)
 
 # --------------------------------------------------------- Transactions ---
 
@@ -323,7 +355,7 @@ with tab_transactions:
         unmatched_count = (df["Matched to"] == "UNMATCHED").sum()
         if unmatched_count:
             st.warning(f"{unmatched_count} transaction(s) didn't match any budget item. "
-                       "Add the relevant keyword below in Edit Budget.")
+                       "Add the relevant keyword in the Edit Budget tab.")
 
         if st.button("Clear all imported transactions"):
             st.session_state.log = []

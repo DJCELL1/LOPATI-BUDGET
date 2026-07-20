@@ -68,32 +68,157 @@
       "overrides": {}
     },
     {
+      "type": "fixed",
+      "category": "Entertainment & Dining",
+      "subcategory": "Netflix",
+      "amount": 28.91,
+      "due_day": 19,
+      "group": "wants",
+      "keywords": [
+        "NETFLIX"
+      ],
+      "overrides": {}
+    },
+    {
+      "type": "fixed",
+      "category": "Entertainment & Dining",
+      "subcategory": "Spotify",
+      "amount": 27.99,
+      "due_day": 29,
+      "group": "wants",
+      "keywords": [
+        "SPOTIFY"
+      ],
+      "overrides": {}
+    },
+    {
+      "type": "fixed",
+      "category": "Entertainment & Dining",
+      "subcategory": "ExpressVPN",
+      "amount": 22.95,
+      "due_day": 13,
+      "group": "wants",
+      "keywords": [
+        "EXPRESSVPN"
+      ],
+      "overrides": {}
+    },
+    {
       "type": "variable",
-      "category": "Groceries",
-      "subcategory": "Groceries",
+      "category": "Groceries & Household Consumables",
+      "subcategory": "Groceries & Household Consumables",
+      "description": "Food, cleaning supplies, and toiletries.",
       "amount": 0.0,
       "group": "needs",
       "keywords": [
         "WOOLWORTHS",
         "COLES",
         "ALDI",
-        "IGA"
+        "IGA",
+        "CHEMIST WAREHOUSE",
+        "PRICELINE"
       ]
     },
     {
       "type": "variable",
-      "category": "Entertainment/Subscriptions",
-      "subcategory": "Entertainment",
+      "category": "Transportation",
+      "subcategory": "Fuel, Fares & Maintenance",
+      "description": "Public transport fares, fuel, registration, and car maintenance.",
+      "amount": 0.0,
+      "group": "needs",
+      "keywords": [
+        "TRANSPORT WA",
+        "FUEL",
+        "PETROL",
+        "BP ",
+        "SHELL",
+        "CALTEX",
+        "7-ELEVEN",
+        "REGISTRATION",
+        "MECHANIC",
+        "TYRE"
+      ]
+    },
+    {
+      "type": "variable",
+      "category": "Health Care",
+      "subcategory": "Health Care",
+      "description": "Health insurance premiums, out-of-pocket medical costs, and medications.",
+      "amount": 0.0,
+      "group": "needs",
+      "keywords": [
+        "HEALTH INSURANCE",
+        "MEDIBANK",
+        "BUPA",
+        "HCF",
+        "PHARMACY",
+        "CHEMIST",
+        "MEDICAL CENTRE",
+        "DENTAL"
+      ]
+    },
+    {
+      "type": "variable",
+      "category": "Entertainment & Dining",
+      "subcategory": "Dining & Hobbies",
+      "description": "Dining out and hobbies (streaming subscriptions are tracked separately as fixed items).",
       "amount": 0.0,
       "group": "wants",
       "keywords": [
-        "NETFLIX",
-        "SPOTIFY",
-        "DISNEY",
-        "STAN",
+        "UBER EATS",
+        "MENULOG",
+        "DOORDASH",
+        "CAFE",
+        "RESTAURANT",
+        "MCDONALD",
+        "KFC",
         "CINEMA",
         "STEAM",
-        "PRIME VIDEO"
+        "TICKETEK"
+      ]
+    },
+    {
+      "type": "variable",
+      "category": "Personal Care",
+      "subcategory": "Clothing & Grooming",
+      "description": "Clothing, gym memberships, and haircuts (Revo Fitness is tracked separately as a fixed item).",
+      "amount": 0.0,
+      "group": "wants",
+      "keywords": [
+        "HAIRDRESSER",
+        "SALON",
+        "BARBER",
+        "KMART",
+        "TARGET",
+        "COTTON ON",
+        "H&M",
+        "UNIQLO"
+      ]
+    },
+    {
+      "type": "variable",
+      "category": "Childcare & Education",
+      "subcategory": "Childcare & Education",
+      "description": "School fees, uniforms, and daycare.",
+      "amount": 0.0,
+      "group": "needs",
+      "keywords": [
+        "SCHOOL",
+        "CHILDCARE",
+        "DAYCARE",
+        "UNIFORM",
+        "TUITION"
+      ]
+    },
+    {
+      "type": "variable",
+      "category": "Entertainment & Dining",
+      "subcategory": "Apple Subscriptions (bundled)",
+      "description": "Multiple Apple.com/Bill charges (iCloud, App Store, etc) - amounts varied $4.49-$19.98/mo across different services Apple doesn't break out. Check your Apple ID subscriptions to itemise, then set an amount here.",
+      "amount": 0.0,
+      "group": "wants",
+      "keywords": [
+        "APPLE.COM/BILL"
       ]
     }
   ]
