@@ -33,8 +33,7 @@
       "category": "Transportation",
       "subcategory": "Car Loan Repayment",
       "amount": 691.76,
-      "anchor_date": "2026-07-22",
-      "interval_days": 29,
+      "due_day": 23,
       "group": "needs",
       "keywords": [
         "LOAN REPAYMENT 530373",
@@ -47,8 +46,7 @@
       "category": "Transportation",
       "subcategory": "Car Insurance (RAC)",
       "amount": 131.72,
-      "anchor_date": "2026-07-25",
-      "interval_days": 33,
+      "due_day": 20,
       "group": "needs",
       "keywords": [
         "RAC INSURANCE"
