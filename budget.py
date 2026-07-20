@@ -623,17 +623,17 @@ def render_html_calendar(config, log, year, month):
     html = f"""<!doctype html>
 <html><head><meta charset="utf-8"><title>Budget Calendar - {month_name}</title>
 <style>
-body {{ font-family: Arial, sans-serif; margin: 2rem; }}
-h1 {{ font-size: 1.3rem; }}
+body {{ font-family: Arial, sans-serif; margin: 2rem; color: #1F2A2E; }}
+h1 {{ font-size: 1.3rem; color: #E04050; font-weight: bold; }}
 table {{ border-collapse: collapse; width: 100%; table-layout: fixed; }}
-th, td {{ border: 1px solid #ccc; vertical-align: top; padding: 4px; height: 90px; }}
-th {{ background: #f0f0f0; }}
-.daynum {{ font-weight: bold; font-size: 0.85rem; }}
+th, td {{ border: 1px solid #5F9B9C; vertical-align: top; padding: 4px; height: 90px; }}
+th {{ background: #40E0D0; color: #1F2A2E; }}
+.daynum {{ font-weight: bold; font-size: 0.85rem; color: #5F9B9C; }}
 .empty {{ background: #fafafa; }}
-.event {{ font-size: 0.7rem; margin-top: 2px; padding: 2px 3px; border-radius: 3px; }}
-.event.out {{ background: #fde2e2; }}
-.event.in {{ background: #e2f7e2; }}
-.event.done {{ opacity: 0.5; text-decoration: line-through; }}
+.event {{ font-size: 0.7rem; margin-top: 2px; padding: 2px 3px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.15); }}
+.event.out {{ background: #DCC1C2; }}
+.event.in {{ background: #C1DCDB; }}
+.event.done {{ opacity: 0.55; text-decoration: line-through; }}
 </style></head>
 <body>
 <h1>Budget Calendar - {month_name}</h1>
