@@ -35,6 +35,7 @@ import calendar
 import csv
 import io
 import json
+import math
 import os
 import sys
 from datetime import datetime, date, timedelta
@@ -316,8 +317,54 @@ def due_date_in_month(due_day, year, month):
     return date(year, month, day)
 
 
+def installment_count(item):
+    """Number of payments to clear `total_amount` at `amount` per occurrence,
+    or None if the item recurs indefinitely (no total_amount set)."""
+    total = item.get("total_amount")
+    if not total:
+        return None
+    return math.ceil(total / item["amount"])
+
+
+def months_between(a, b):
+    return (b.year - a.year) * 12 + (b.month - a.month)
+
+
+def payoff_date(item):
+    """Date of the final installment, or None if the item has no total_amount
+    or is missing the anchor_date needed to count installments."""
+    count = installment_count(item)
+    if count is None:
+        return None
+    interval = item.get("interval_days")
+    if interval:
+        anchor = date.fromisoformat(item["anchor_date"])
+        return anchor + timedelta(days=(count - 1) * interval)
+    anchor_str = item.get("anchor_date")
+    if not anchor_str:
+        return None
+    anchor = date.fromisoformat(anchor_str)
+    y, m = anchor.year, anchor.month
+    for _ in range(count - 1):
+        m += 1
+        if m > 12:
+            m = 1
+            y += 1
+    return due_date_in_month(item.get("due_day", anchor.day), y, m)
+
+
 def occurrences_in_range(item, start, end):
-    """All due dates for `item` that fall within [start, end] inclusive."""
+    """All due dates for `item` that fall within [start, end] inclusive.
+
+    If `total_amount` is set, recurrence stops once enough installments of
+    `amount` have been generated to cover it (a payment plan that finishes,
+    rather than recurring forever).
+    """
+    max_index = None
+    count = installment_count(item)
+    if count is not None:
+        max_index = count - 1
+
     interval = item.get("interval_days")
     if interval:
         anchor = date.fromisoformat(item["anchor_date"])
@@ -332,19 +379,24 @@ def occurrences_in_range(item, start, end):
         d = first
         while d <= end:
             if d >= anchor:
-                occurrences.append(d)
+                index = (d - anchor).days // interval
+                if max_index is None or index <= max_index:
+                    occurrences.append(d)
             d += timedelta(days=interval)
         return occurrences
 
     due_day = item.get("due_day", 0)
     if not due_day:
         return []
+    anchor = date.fromisoformat(item["anchor_date"]) if item.get("anchor_date") else None
     occurrences = []
     y, m = start.year, start.month
     while date(y, m, 1) <= end:
         d = due_date_in_month(due_day, y, m)
-        if d and start <= d <= end:
-            occurrences.append(d)
+        if d and start <= d <= end and (anchor is None or d >= anchor):
+            index = months_between(anchor, d) if anchor else None
+            if max_index is None or anchor is None or (index is not None and 0 <= index <= max_index):
+                occurrences.append(d)
         m += 1
         if m > 12:
             m = 1
@@ -402,6 +454,8 @@ def build_report(config, log, start, end):
             "actual": actual,
             "occurrences": occurrences,
             "paid": actual > 0,
+            "installment_count": installment_count(item),
+            "payoff_date": payoff_date(item),
         })
 
     income_rows = []
@@ -615,6 +669,9 @@ def print_list(config):
             when = "variable / per period"
         else:
             when = f"next {next_occurrence(item, today)}"
+            count = installment_count(item)
+            if count is not None:
+                when += f"  ({count} payments, paid off {payoff_date(item)})"
         print(f"  [{item.get('type', 'fixed'):<8}][{item['group']:<7}] {item['category']:<18} "
               f"{item['subcategory']:<26} {fmt(item['amount']):>10}  {when}")
     print()
