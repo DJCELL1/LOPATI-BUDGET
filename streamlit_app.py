@@ -10,6 +10,18 @@ import budget as bg
 
 st.set_page_config(page_title="Budget Tracker", layout="wide")
 
+# iPad/mobile polish: iOS Safari auto-zooms the page when a focused input's
+# font is under 16px, which is jarring on a form this input-heavy - and tighten
+# side padding on narrow viewports so content isn't squeezed against the edge.
+st.markdown("""
+<style>
+input, textarea, select { font-size: 16px !important; }
+@media (max-width: 820px) {
+  .block-container { padding-left: 1rem; padding-right: 1rem; }
+}
+</style>
+""", unsafe_allow_html=True)
+
 
 def clean_str(val):
     """Blank cells in a newly-added data_editor row can be None or NaN
