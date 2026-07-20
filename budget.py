@@ -358,10 +358,26 @@ def next_occurrence(item, after):
     return hits[0] if hits else None
 
 
+def is_variable(item):
+    return item.get("type") == "variable"
+
+
+def occurrence_amount(item, d):
+    """The expected amount for a specific occurrence date, honouring any
+    manual override (e.g. a bigger-than-usual pay for a specific payday)."""
+    override = item.get("overrides", {}).get(d.isoformat())
+    return override if override is not None else item["amount"]
+
+
 # ------------------------------------------------------------- summary -----
 
 def build_report(config, log, start, end):
-    """Build a report for the date range [start, end] inclusive."""
+    """Build a report for the date range [start, end] inclusive.
+
+    Fixed items (recurring, with a due date) are budgeted per-occurrence
+    within the range. Variable items (groceries, entertainment - no fixed
+    due date) are budgeted as a single flat allowance per report call.
+    """
     range_txns = txns_in_range(log, start, end)
 
     expenses = config["expenses"]
@@ -369,14 +385,19 @@ def build_report(config, log, start, end):
 
     expense_rows = []
     for item in expenses:
-        occurrences = occurrences_in_range(item, start, end)
-        budgeted = item["amount"] * len(occurrences)
+        if is_variable(item):
+            occurrences = []
+            budgeted = item["amount"]
+        else:
+            occurrences = occurrences_in_range(item, start, end)
+            budgeted = sum(occurrence_amount(item, d) for d in occurrences)
         matched = [t for t in range_txns if t["amount"] < 0 and match_category(t["description"], expenses) is item]
         actual = sum(-t["amount"] for t in matched)
         expense_rows.append({
             "category": item["category"],
             "subcategory": item["subcategory"],
             "group": item["group"],
+            "type": item.get("type", "fixed"),
             "budgeted": budgeted,
             "actual": actual,
             "occurrences": occurrences,
@@ -386,7 +407,7 @@ def build_report(config, log, start, end):
     income_rows = []
     for item in income_items:
         occurrences = occurrences_in_range(item, start, end)
-        budgeted = item["amount"] * len(occurrences)
+        budgeted = sum(occurrence_amount(item, d) for d in occurrences)
         matched = [t for t in range_txns if t["amount"] > 0 and match_income(t["description"], income_items) is item]
         actual = sum(t["amount"] for t in matched)
         income_rows.append({
@@ -488,13 +509,15 @@ def build_calendar_events(config, log, year, month):
     for item in config["income"]:
         for d in occurrences_in_range(item, month_start, month_end):
             done = occurrence_settled(item, log, d, match_income, config["income"], positive=True)
-            events.setdefault(d.day, []).append((item["source"], item["amount"], "in", done))
+            events.setdefault(d.day, []).append((item["source"], occurrence_amount(item, d), "in", done))
 
     for item in config["expenses"]:
+        if is_variable(item):
+            continue  # no fixed due date - shown in the period summary instead
         for d in occurrences_in_range(item, month_start, month_end):
             done = occurrence_settled(item, log, d, match_category, config["expenses"], positive=False)
             events.setdefault(d.day, []).append(
-                (f"{item['category']} - {item['subcategory']}", item["amount"], "out", done))
+                (f"{item['category']} - {item['subcategory']}", occurrence_amount(item, d), "out", done))
 
     return events
 
@@ -588,10 +611,23 @@ def print_list(config):
 
     print("\n-- Expenses --")
     for item in config["expenses"]:
-        nxt = next_occurrence(item, today)
-        print(f"  [{item['group']:<7}] {item['category']:<18} {item['subcategory']:<26} "
-              f"{fmt(item['amount']):>10}  next {nxt}")
+        if is_variable(item):
+            when = "variable / per period"
+        else:
+            when = f"next {next_occurrence(item, today)}"
+        print(f"  [{item.get('type', 'fixed'):<8}][{item['group']:<7}] {item['category']:<18} "
+              f"{item['subcategory']:<26} {fmt(item['amount']):>10}  {when}")
     print()
+
+
+def set_expected_amount(config, kind, name, on_date, amount):
+    items = config["income"] if kind == "income" else config["expenses"]
+    key_field = "source" if kind == "income" else "subcategory"
+    match = next((it for it in items if it.get(key_field, "").lower() == name.lower()), None)
+    if not match:
+        raise ValueError(f"No {kind} item with {key_field} matching {name!r}")
+    match.setdefault("overrides", {})[on_date] = amount
+    return match
 
 
 # ------------------------------------------------------------------- main --
@@ -613,6 +649,12 @@ def main():
 
     sub.add_parser("list", help="List configured income/expense items")
 
+    p_expect = sub.add_parser("expect", help="Override the expected amount for one occurrence")
+    p_expect.add_argument("--kind", choices=["income", "expense"], required=True)
+    p_expect.add_argument("--name", required=True, help="Income source or expense subcategory, exact match")
+    p_expect.add_argument("--date", required=True, help="YYYY-MM-DD of the specific occurrence")
+    p_expect.add_argument("--amount", type=float, required=True)
+
     args = parser.parse_args()
     config = load_config()
 
@@ -622,6 +664,12 @@ def main():
 
     if args.command == "import":
         import_file(args.file_path)
+        return
+
+    if args.command == "expect":
+        set_expected_amount(config, args.kind, args.name, args.date, args.amount)
+        save_config(config)
+        print(f"Set expected {args.kind} amount for {args.name!r} on {args.date} to {fmt(args.amount)}")
         return
 
     log = load_log()

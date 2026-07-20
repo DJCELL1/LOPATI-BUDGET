@@ -116,6 +116,7 @@ with tab_summary:
     st.subheader("Expenses")
     expense_df = pd.DataFrame([
         {
+            "Type": r["type"].capitalize(),
             "Category": r["category"],
             "Subcategory": r["subcategory"],
             "Group": r["group"],
@@ -127,6 +128,47 @@ with tab_summary:
         for r in sorted(report["expense_rows"], key=lambda x: (x["category"], x["subcategory"]))
     ])
     st.dataframe(expense_df, hide_index=True, width='stretch')
+
+    st.subheader("Expected amounts for this period")
+    st.caption("Fixed payments due this period, pre-filled with their usual amount. "
+               "Edit a row to expect something different this time (e.g. a bigger payday) - "
+               "variable items (groceries, entertainment) are edited in the Edit Budget tab instead.")
+
+    expect_rows = []
+    for r in report["income_rows"]:
+        item = next(i for i in config["income"] if i["source"] == r["source"])
+        for d in r["occurrences"]:
+            expect_rows.append({
+                "kind": "income", "name": r["source"], "date": d.isoformat(),
+                "expected": bg.occurrence_amount(item, d),
+            })
+    for r in report["expense_rows"]:
+        if r["type"] == "variable":
+            continue
+        item = next(i for i in config["expenses"]
+                    if i["subcategory"] == r["subcategory"] and i["category"] == r["category"])
+        for d in r["occurrences"]:
+            expect_rows.append({
+                "kind": "expense", "name": r["subcategory"], "date": d.isoformat(),
+                "expected": bg.occurrence_amount(item, d),
+            })
+
+    if expect_rows:
+        expect_df = pd.DataFrame(expect_rows)
+        expect_edited = st.data_editor(
+            expect_df, hide_index=True, width='stretch', key="expect_editor",
+            disabled=["kind", "name", "date"],
+            column_config={"expected": st.column_config.NumberColumn("Expected amount", format="$%.2f")},
+        )
+        if st.button("Save expected amounts"):
+            for _, row in expect_edited.iterrows():
+                bg.set_expected_amount(config, row["kind"], row["name"], row["date"], float(row["expected"]))
+            bg.save_config(config)
+            st.session_state.config = config
+            st.success("Saved.")
+            st.rerun()
+    else:
+        st.caption("No fixed payments due this period.")
 
 # -------------------------------------------------------------- Calendar ---
 
@@ -172,8 +214,12 @@ with tab_config:
     income_edited = st.data_editor(income_edit_df, num_rows="dynamic", width='stretch', key="income_editor")
 
     st.subheader("Expenses")
+    st.caption("Type Fixed for anything with a due date (rent, loans, subscriptions). "
+               "Type Variable for a flat per-period allowance with no due date (groceries, entertainment) - "
+               "just fill in `amount` and leave anchor_date/interval_days/due_day at 0/blank.")
     expense_edit_df = pd.DataFrame([
         {
+            "type": e.get("type", "fixed"),
             "category": e["category"],
             "subcategory": e["subcategory"],
             "group": e["group"],
@@ -188,11 +234,15 @@ with tab_config:
     expense_edited = st.data_editor(
         expense_edit_df, num_rows="dynamic", width='stretch', key="expense_editor",
         column_config={
+            "type": st.column_config.SelectboxColumn(options=["fixed", "variable"]),
             "group": st.column_config.SelectboxColumn(options=["needs", "wants", "savings"]),
         },
     )
 
     if st.button("Save changes", type="primary"):
+        old_income_by_source = {i["source"]: i for i in config["income"]}
+        old_expense_by_key = {(e["category"], e["subcategory"]): e for e in config["expenses"]}
+
         def recurrence_fields(row):
             interval = int(row["interval_days"] or 0)
             if interval and str(row["anchor_date"]).strip():
@@ -203,24 +253,29 @@ with tab_config:
         for _, row in income_edited.iterrows():
             if not str(row["source"]).strip():
                 continue
+            old = old_income_by_source.get(row["source"], {})
             new_income.append({
                 "source": row["source"],
                 "amount": float(row["amount"] or 0),
                 **recurrence_fields(row),
                 "keywords": [k.strip() for k in str(row["keywords"]).split(",") if k.strip()],
+                "overrides": old.get("overrides", {}),
             })
 
         new_expenses = []
         for _, row in expense_edited.iterrows():
             if not str(row["category"]).strip():
                 continue
+            old = old_expense_by_key.get((row["category"], row["subcategory"]), {})
             new_expenses.append({
+                "type": row.get("type") or "fixed",
                 "category": row["category"],
                 "subcategory": row["subcategory"],
                 "group": row["group"],
                 "amount": float(row["amount"] or 0),
                 **recurrence_fields(row),
                 "keywords": [k.strip() for k in str(row["keywords"]).split(",") if k.strip()],
+                "overrides": old.get("overrides", {}),
             })
 
         st.session_state.config = {

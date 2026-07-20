@@ -1,52 +1,100 @@
 {
   "pay_anchor": "2026-07-22",
   "pay_interval_days": 14,
-
   "income": [
     {
       "source": "Salary - Criterion Industries",
       "amount": 4000.62,
       "anchor_date": "2026-07-22",
       "interval_days": 14,
-      "keywords": ["CRITERION", "SALARY"]
+      "keywords": [
+        "CRITERION",
+        "SALARY"
+      ],
+      "overrides": {}
     }
   ],
-
   "expenses": [
     {
+      "type": "fixed",
       "category": "Housing",
       "subcategory": "Rent (Uma Hawaikirangi)",
-      "amount": 1100.00,
+      "amount": 1100.0,
       "anchor_date": "2026-07-22",
       "interval_days": 14,
       "group": "needs",
-      "keywords": ["HAWAIKIRANGI"]
+      "keywords": [
+        "HAWAIKIRANGI"
+      ],
+      "overrides": {}
     },
     {
+      "type": "fixed",
       "category": "Transportation",
       "subcategory": "Car Loan Repayment",
       "amount": 691.76,
       "anchor_date": "2026-07-22",
       "interval_days": 29,
       "group": "needs",
-      "keywords": ["LOAN REPAYMENT 530373", "530373"]
+      "keywords": [
+        "LOAN REPAYMENT 530373",
+        "530373"
+      ],
+      "overrides": {}
     },
     {
+      "type": "fixed",
       "category": "Transportation",
       "subcategory": "Car Insurance (RAC)",
       "amount": 131.72,
       "anchor_date": "2026-07-25",
       "interval_days": 33,
       "group": "needs",
-      "keywords": ["RAC INSURANCE"]
+      "keywords": [
+        "RAC INSURANCE"
+      ],
+      "overrides": {}
     },
     {
+      "type": "fixed",
       "category": "Personal Care",
       "subcategory": "Revo Fitness",
-      "amount": 194.00,
+      "amount": 194.0,
       "due_day": 4,
       "group": "wants",
-      "keywords": ["REVO FITNESS"]
+      "keywords": [
+        "REVO FITNESS"
+      ],
+      "overrides": {}
+    },
+    {
+      "type": "variable",
+      "category": "Groceries",
+      "subcategory": "Groceries",
+      "amount": 0.0,
+      "group": "needs",
+      "keywords": [
+        "WOOLWORTHS",
+        "COLES",
+        "ALDI",
+        "IGA"
+      ]
+    },
+    {
+      "type": "variable",
+      "category": "Entertainment/Subscriptions",
+      "subcategory": "Entertainment",
+      "amount": 0.0,
+      "group": "wants",
+      "keywords": [
+        "NETFLIX",
+        "SPOTIFY",
+        "DISNEY",
+        "STAN",
+        "CINEMA",
+        "STEAM",
+        "PRIME VIDEO"
+      ]
     }
   ]
 }
