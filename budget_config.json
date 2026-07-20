@@ -17,7 +17,7 @@
       "category": "Housing",
       "subcategory": "Rent (Uma Hawaikirangi)",
       "amount": 1100.00,
-      "anchor_date": "2026-07-21",
+      "anchor_date": "2026-07-22",
       "interval_days": 14,
       "group": "needs",
       "keywords": ["HAWAIKIRANGI"]
@@ -30,6 +30,15 @@
       "interval_days": 29,
       "group": "needs",
       "keywords": ["LOAN REPAYMENT 530373", "530373"]
+    },
+    {
+      "category": "Transportation",
+      "subcategory": "Car Insurance (RAC)",
+      "amount": 131.72,
+      "anchor_date": "2026-07-25",
+      "interval_days": 33,
+      "group": "needs",
+      "keywords": ["RAC INSURANCE"]
     },
     {
       "category": "Personal Care",
