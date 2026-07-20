@@ -1,4 +1,5 @@
 import io
+import math
 from datetime import date
 
 import pandas as pd
@@ -8,6 +9,25 @@ import streamlit.components.v1 as components
 import budget as bg
 
 st.set_page_config(page_title="Budget Tracker", layout="wide")
+
+
+def clean_str(val):
+    """Blank cells in a newly-added data_editor row can be None or NaN
+    (not an empty string), so str(val).strip() alone isn't enough."""
+    if val is None or (isinstance(val, float) and math.isnan(val)):
+        return ""
+    s = str(val).strip()
+    return "" if s.lower() == "nan" else s
+
+
+def clean_num(val, cast, default=0):
+    s = clean_str(val)
+    if not s:
+        return default
+    try:
+        return cast(val)
+    except (TypeError, ValueError):
+        return default
 
 # Always read fresh from disk - every save handler below writes to disk then
 # calls st.rerun(), so there's no need to cache these in session_state (and
@@ -275,42 +295,53 @@ with tab_config:
         old_expense_by_key = {(e["category"], e["subcategory"]): e for e in config["expenses"]}
 
         def recurrence_fields(row):
-            interval = int(row["interval_days"] or 0)
-            if interval and str(row["anchor_date"]).strip():
-                return {"anchor_date": str(row["anchor_date"]).strip(), "interval_days": interval}
-            return {"due_day": int(row["due_day"] or 0)}
+            interval = clean_num(row["interval_days"], int, 0)
+            anchor = clean_str(row["anchor_date"])
+            if interval and anchor:
+                return {"anchor_date": anchor, "interval_days": interval}
+            return {"due_day": clean_num(row["due_day"], int, 0)}
 
         new_income = []
         for _, row in income_edited.iterrows():
-            if not str(row["source"]).strip():
+            source = clean_str(row["source"])
+            if not source:
                 continue
-            old = old_income_by_source.get(row["source"], {})
+            old = old_income_by_source.get(source, {})
             new_income.append({
-                "source": row["source"],
-                "amount": float(row["amount"] or 0),
+                "source": source,
+                "amount": clean_num(row["amount"], float, 0.0),
                 **recurrence_fields(row),
-                "keywords": [k.strip() for k in str(row["keywords"]).split(",") if k.strip()],
+                "keywords": [k.strip() for k in clean_str(row["keywords"]).split(",") if k.strip()],
                 "overrides": old.get("overrides", {}),
             })
 
         new_expenses = []
         for _, row in expense_edited.iterrows():
-            if not str(row["category"]).strip():
+            category = clean_str(row["category"])
+            if not category:
                 continue
-            old = old_expense_by_key.get((row["category"], row["subcategory"]), {})
+            subcategory = clean_str(row["subcategory"]) or category
+            old = old_expense_by_key.get((category, subcategory), {})
+            item_type = clean_str(row.get("type")) or "fixed"
+            if item_type not in ("fixed", "variable"):
+                item_type = "fixed"
+            group = clean_str(row["group"]) or "needs"
+            if group not in bg.GROUP_ORDER:
+                group = "needs"
             new_item = {
-                "type": row.get("type") or "fixed",
-                "category": row["category"],
-                "subcategory": row["subcategory"],
-                "group": row["group"],
-                "amount": float(row["amount"] or 0),
+                "type": item_type,
+                "category": category,
+                "subcategory": subcategory,
+                "group": group,
+                "amount": clean_num(row["amount"], float, 0.0),
                 **recurrence_fields(row),
-                "keywords": [k.strip() for k in str(row["keywords"]).split(",") if k.strip()],
+                "keywords": [k.strip() for k in clean_str(row["keywords"]).split(",") if k.strip()],
                 "overrides": old.get("overrides", {}),
             }
-            if str(row.get("description") or "").strip():
-                new_item["description"] = str(row["description"]).strip()
-            total_amount = float(row.get("total_amount") or 0)
+            description = clean_str(row.get("description"))
+            if description:
+                new_item["description"] = description
+            total_amount = clean_num(row.get("total_amount"), float, 0.0)
             if total_amount > 0:
                 new_item["total_amount"] = total_amount
             new_expenses.append(new_item)

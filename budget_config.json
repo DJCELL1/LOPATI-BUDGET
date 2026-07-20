@@ -19,10 +19,10 @@
       "type": "fixed",
       "category": "Housing",
       "subcategory": "Rent (Uma Hawaikirangi)",
+      "group": "needs",
       "amount": 1100.0,
       "anchor_date": "2026-07-22",
       "interval_days": 14,
-      "group": "needs",
       "keywords": [
         "HAWAIKIRANGI"
       ],
@@ -32,9 +32,9 @@
       "type": "fixed",
       "category": "Transportation",
       "subcategory": "Car Loan Repayment",
+      "group": "needs",
       "amount": 691.76,
       "due_day": 23,
-      "group": "needs",
       "keywords": [
         "LOAN REPAYMENT 530373",
         "530373"
@@ -45,9 +45,9 @@
       "type": "fixed",
       "category": "Transportation",
       "subcategory": "Car Insurance (RAC)",
+      "group": "needs",
       "amount": 131.72,
       "due_day": 20,
-      "group": "needs",
       "keywords": [
         "RAC INSURANCE"
       ],
@@ -57,9 +57,9 @@
       "type": "fixed",
       "category": "Personal Care",
       "subcategory": "Revo Fitness",
+      "group": "wants",
       "amount": 194.0,
       "due_day": 4,
-      "group": "wants",
       "keywords": [
         "REVO FITNESS"
       ],
@@ -69,9 +69,9 @@
       "type": "fixed",
       "category": "Entertainment & Dining",
       "subcategory": "Netflix",
+      "group": "wants",
       "amount": 28.91,
       "due_day": 19,
-      "group": "wants",
       "keywords": [
         "NETFLIX"
       ],
@@ -81,9 +81,9 @@
       "type": "fixed",
       "category": "Entertainment & Dining",
       "subcategory": "Spotify",
+      "group": "wants",
       "amount": 27.99,
       "due_day": 29,
-      "group": "wants",
       "keywords": [
         "SPOTIFY"
       ],
@@ -93,9 +93,9 @@
       "type": "fixed",
       "category": "Entertainment & Dining",
       "subcategory": "ExpressVPN",
+      "group": "wants",
       "amount": 22.95,
       "due_day": 13,
-      "group": "wants",
       "keywords": [
         "EXPRESSVPN"
       ],
@@ -105,9 +105,9 @@
       "type": "variable",
       "category": "Groceries & Household Consumables",
       "subcategory": "Groceries & Household Consumables",
-      "description": "Food, cleaning supplies, and toiletries.",
-      "amount": 0.0,
       "group": "needs",
+      "amount": 0.0,
+      "due_day": 0,
       "keywords": [
         "WOOLWORTHS",
         "COLES",
@@ -115,35 +115,39 @@
         "IGA",
         "CHEMIST WAREHOUSE",
         "PRICELINE"
-      ]
+      ],
+      "overrides": {},
+      "description": "Food, cleaning supplies, and toiletries."
     },
     {
       "type": "variable",
       "category": "Transportation",
       "subcategory": "Fuel, Fares & Maintenance",
-      "description": "Public transport fares, fuel, registration, and car maintenance.",
-      "amount": 0.0,
       "group": "needs",
+      "amount": 0.0,
+      "due_day": 0,
       "keywords": [
         "TRANSPORT WA",
         "FUEL",
         "PETROL",
-        "BP ",
+        "BP",
         "SHELL",
         "CALTEX",
         "7-ELEVEN",
         "REGISTRATION",
         "MECHANIC",
         "TYRE"
-      ]
+      ],
+      "overrides": {},
+      "description": "Public transport fares, fuel, registration, and car maintenance."
     },
     {
       "type": "variable",
       "category": "Health Care",
       "subcategory": "Health Care",
-      "description": "Health insurance premiums, out-of-pocket medical costs, and medications.",
-      "amount": 0.0,
       "group": "needs",
+      "amount": 0.0,
+      "due_day": 0,
       "keywords": [
         "HEALTH INSURANCE",
         "MEDIBANK",
@@ -153,15 +157,17 @@
         "CHEMIST",
         "MEDICAL CENTRE",
         "DENTAL"
-      ]
+      ],
+      "overrides": {},
+      "description": "Health insurance premiums, out-of-pocket medical costs, and medications."
     },
     {
       "type": "variable",
       "category": "Entertainment & Dining",
       "subcategory": "Dining & Hobbies",
-      "description": "Dining out and hobbies (streaming subscriptions are tracked separately as fixed items).",
-      "amount": 0.0,
       "group": "wants",
+      "amount": 0.0,
+      "due_day": 0,
       "keywords": [
         "UBER EATS",
         "MENULOG",
@@ -173,15 +179,17 @@
         "CINEMA",
         "STEAM",
         "TICKETEK"
-      ]
+      ],
+      "overrides": {},
+      "description": "Dining out and hobbies (streaming subscriptions are tracked separately as fixed items)."
     },
     {
       "type": "variable",
       "category": "Personal Care",
       "subcategory": "Clothing & Grooming",
-      "description": "Clothing, gym memberships, and haircuts (Revo Fitness is tracked separately as a fixed item).",
-      "amount": 0.0,
       "group": "wants",
+      "amount": 0.0,
+      "due_day": 0,
       "keywords": [
         "HAIRDRESSER",
         "SALON",
@@ -191,33 +199,39 @@
         "COTTON ON",
         "H&M",
         "UNIQLO"
-      ]
+      ],
+      "overrides": {},
+      "description": "Clothing, gym memberships, and haircuts (Revo Fitness is tracked separately as a fixed item)."
     },
     {
       "type": "variable",
       "category": "Childcare & Education",
       "subcategory": "Childcare & Education",
-      "description": "School fees, uniforms, and daycare.",
-      "amount": 0.0,
       "group": "needs",
+      "amount": 0.0,
+      "due_day": 0,
       "keywords": [
         "SCHOOL",
         "CHILDCARE",
         "DAYCARE",
         "UNIFORM",
         "TUITION"
-      ]
+      ],
+      "overrides": {},
+      "description": "School fees, uniforms, and daycare."
     },
     {
       "type": "variable",
       "category": "Entertainment & Dining",
       "subcategory": "Apple Subscriptions (bundled)",
-      "description": "Multiple Apple.com/Bill charges (iCloud, App Store, etc) - amounts varied $4.49-$19.98/mo across different services Apple doesn't break out. Check your Apple ID subscriptions to itemise, then set an amount here.",
-      "amount": 0.0,
       "group": "wants",
+      "amount": 0.0,
+      "due_day": 0,
       "keywords": [
         "APPLE.COM/BILL"
-      ]
+      ],
+      "overrides": {},
+      "description": "Multiple Apple.com/Bill charges (iCloud, App Store, etc) - amounts varied $4.49-$19.98/mo across different services Apple doesn't break out. Check your Apple ID subscriptions to itemise, then set an amount here."
     }
   ]
 }
