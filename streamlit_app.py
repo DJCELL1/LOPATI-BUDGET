@@ -9,13 +9,13 @@ import budget as bg
 
 st.set_page_config(page_title="Budget Tracker", layout="wide")
 
-if "config" not in st.session_state:
-    st.session_state.config = bg.load_config()
-if "log" not in st.session_state:
-    st.session_state.log = bg.load_log()
-
-config = st.session_state.config
-log = st.session_state.log
+# Always read fresh from disk - every save handler below writes to disk then
+# calls st.rerun(), so there's no need to cache these in session_state (and
+# caching them meant edits made outside this session, e.g. by editing
+# budget_config.json directly or in another tab, were invisible until the
+# whole Streamlit process was restarted).
+config = bg.load_config()
+log = bg.load_log()
 
 # ------------------------------------------------------------- sidebar -----
 
@@ -49,13 +49,12 @@ if uploaded_files and st.sidebar.button("Import"):
         except ValueError as e:
             st.sidebar.error(f"{uf.name}: {e}")
             continue
-        log, added, dupes = bg.import_transactions(new_txns, log=st.session_state.log)
-        st.session_state.log = log
+        log, added, dupes = bg.import_transactions(new_txns, log=log)
         total_added += added
         total_dupes += dupes
-    bg.save_log(st.session_state.log)
-    log = st.session_state.log
+    bg.save_log(log)
     st.sidebar.success(f"Imported {total_added} new transaction(s), {total_dupes} duplicate(s) skipped.")
+    st.rerun()
 
 # ------------------------------------------------------------------ tabs ---
 
@@ -150,7 +149,6 @@ with tab_summary:
                 if bg.is_variable(e):
                     e["amount"] = new_amounts[(e["category"], e["subcategory"])]
             bg.save_config(config)
-            st.session_state.config = config
             st.success("Saved.")
             st.rerun()
     else:
@@ -190,7 +188,6 @@ with tab_summary:
             for _, row in expect_edited.iterrows():
                 bg.set_expected_amount(config, row["kind"], row["name"], row["date"], float(row["expected"]))
             bg.save_config(config)
-            st.session_state.config = config
             st.success("Saved.")
             st.rerun()
     else:
@@ -318,13 +315,12 @@ with tab_config:
                 new_item["total_amount"] = total_amount
             new_expenses.append(new_item)
 
-        st.session_state.config = {
+        bg.save_config({
             "pay_anchor": pay_anchor.strip(),
             "pay_interval_days": int(pay_interval),
             "income": new_income,
             "expenses": new_expenses,
-        }
-        bg.save_config(st.session_state.config)
+        })
         st.success("Saved.")
         st.rerun()
 
@@ -358,6 +354,5 @@ with tab_transactions:
                        "Add the relevant keyword in the Edit Budget tab.")
 
         if st.button("Clear all imported transactions"):
-            st.session_state.log = []
             bg.save_log([])
             st.rerun()
